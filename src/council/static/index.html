@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Council of Minds</title>
+<style>
+:root{color-scheme:dark;--bg:#090b10;--panel:#121620;--panel2:#191f2b;--line:#293142;--text:#eef1f7;--muted:#9ba6b8;--red:#ff4d5a;--blue:#7ea6ff}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 80% 0%,#1a2030 0,transparent 34%),var(--bg);color:var(--text);font:15px/1.55 Inter,ui-sans-serif,system-ui,sans-serif}
+header{border-bottom:1px solid var(--line);padding:22px max(24px,calc((100% - 1180px)/2));display:flex;justify-content:space-between;align-items:center}
+.brand{font-weight:800;letter-spacing:.02em;font-size:19px}.brand span{color:var(--red)}.status{color:#a8e6c2;font-size:12px}
+main{max-width:1180px;margin:32px auto;padding:0 22px;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(260px,.8fr);gap:22px}
+.panel{background:linear-gradient(145deg,var(--panel),#10141d);border:1px solid var(--line);border-radius:16px;padding:22px;box-shadow:0 18px 50px #0003}
+h1{font-size:30px;line-height:1.15;margin:4px 0 8px}h2{font-size:17px;margin:0 0 14px}.muted{color:var(--muted)}label{display:block;font-size:13px;color:#c5ccda;margin:15px 0 6px}
+textarea,select{width:100%;background:#0b0f17;color:var(--text);border:1px solid #333d50;border-radius:9px;padding:12px;font:inherit}textarea{min-height:112px;resize:vertical}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1;min-width:130px}
+button{border:0;border-radius:9px;padding:12px 17px;background:var(--red);color:white;font-weight:750;cursor:pointer;margin-top:16px}button:disabled{opacity:.55;cursor:wait}
+.secondary{background:#242d3d;border:1px solid #354158}.result{margin-top:20px}.metricgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:15px 0}
+.metric{background:var(--panel2);padding:13px;border-radius:10px}.metric strong{display:block;font-size:23px}.metric small{color:var(--muted)}
+.agent{border:1px solid var(--line);background:#10151f;border-radius:11px;padding:14px;margin:10px 0}.agenthead{display:flex;justify-content:space-between;gap:12px}.pill{font-size:11px;border:1px solid #46516a;color:#b8c8e9;padding:2px 8px;border-radius:30px}
+.historyitem{padding:11px 0;border-bottom:1px solid var(--line);cursor:pointer}.historyitem:hover{color:#ff9ca3}.error{color:#ff929a}.hidden{display:none}
+@media(max-width:800px){main{grid-template-columns:1fr}header{padding:18px 22px}.metricgrid{grid-template-columns:repeat(3,1fr)}}
+</style></head>
+<body>
+<header><div class="brand">COUNCIL <span>OF MINDS</span></div><div class="status">● API ready · deliberation workspace</div></header>
+<main>
+<section>
+<div class="panel">
+<div class="muted">MULTI-AGENT DECISION INTELLIGENCE</div><h1>Think beyond one perspective.</h1>
+<p class="muted">Bring a difficult question to a council of specialist agents. Compare positions, surface dissent and produce a reasoned synthesis.</p>
+<label for="question">Your question</label><textarea id="question" placeholder="Example: Should a small research team build its own vector database or use a managed service?"></textarea>
+<label for="context">Context and constraints (optional)</label><textarea id="context" style="min-height:76px" placeholder="Budget, timeline, goals, assumptions, relevant background..."></textarea>
+<div class="row">
+<div><label for="provider">Model provider</label><select id="provider"><option value="">Default from .env</option><option>mock</option><option>openai</option><option>anthropic</option><option>gemini</option></select></div>
+<div><label for="rounds">Debate rounds</label><select id="rounds"><option>1</option><option selected>2</option><option>3</option><option>4</option></select></div>
+</div>
+<button id="run">Convene the council</button><span id="status" class="muted" style="margin-left:12px"></span>
+<div id="error" class="error"></div>
+</div>
+<div id="result" class="panel result hidden">
+<h2>Final synthesis</h2><div id="answer"></div>
+<div class="metricgrid"><div class="metric"><strong id="confidence">-</strong><small>Mean confidence</small></div><div class="metric"><strong id="consensus">-</strong><small>Consensus heuristic</small></div><div class="metric"><strong id="roundcount">-</strong><small>Rounds</small></div></div>
+<h2>Agent perspectives</h2><div id="agents"></div>
+<h2>Unresolved dissent</h2><div id="dissent" class="muted"></div>
+<p class="muted" id="metadata"></p>
+</div>
+</section>
+<aside>
+<div class="panel"><h2>Previous deliberations</h2><div id="history" class="muted">Loading history...</div></div>
+<div class="panel" style="margin-top:18px"><h2>How the council works</h2>
+<p><b>01 · Independent views</b><br><span class="muted">Analyst, skeptic, creative strategist and pragmatist reason from distinct roles.</span></p>
+<p><b>02 · Adversarial review</b><br><span class="muted">Agents receive peer perspectives in subsequent rounds and can revise their positions.</span></p>
+<p><b>03 · Synthesis</b><br><span class="muted">A synthesizer integrates the arguments while preserving disagreement.</span></p>
+<p class="muted" style="font-size:12px">Confidence and consensus are heuristic indicators, not calibrated probabilities or proof of correctness.</p></div>
+</aside>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function loadHistory(){try{let r=await fetch('/api/history');let data=await r.json();$('history').innerHTML=data.length?data.map(x=>`<div class="historyitem" data-id="${esc(x.id)}"><b>${esc(x.question.slice(0,85))}${x.question.length>85?'…':''}</b><br><small>${new Date(x.created_at).toLocaleString()} · ${esc(x.provider)}</small></div>`).join(''):'No deliberations yet.';document.querySelectorAll('.historyitem').forEach(el=>el.onclick=()=>openHistory(el.dataset.id));}catch(e){$('history').textContent='History unavailable.'}}
+async function openHistory(id){let r=await fetch('/api/history/'+id);if(r.ok)render(await r.json())}
+function render(d){$('result').classList.remove('hidden');$('answer').textContent=d.answer;$('confidence').textContent=Math.round(d.confidence*100)+'%';$('consensus').textContent=Math.round(d.consensus_level*100)+'%';$('roundcount').textContent=d.rounds;$('agents').innerHTML=d.contributions.map(c=>`<div class="agent"><div class="agenthead"><b>${esc(c.agent)}</b><span class="pill">${esc(c.role)} · ${Math.round(c.confidence*100)}%</span></div><p><b>Position:</b> ${esc(c.position)}</p><p>${esc(c.reasoning)}</p><p class="muted"><b>Evidence notes:</b> ${esc((c.evidence||[]).join(' · ')||'None supplied')}</p><p class="muted"><b>Concerns:</b> ${esc((c.concerns||[]).join(' · ')||'None raised')}</p></div>`).join('');$('dissent').textContent=(d.dissent||[]).join(' | ')||'No explicit dissent recorded.';$('metadata').textContent=`ID ${d.id} · Provider ${d.provider} · ${new Date(d.created_at).toLocaleString()}`}
+$('run').onclick=async()=>{let question=$('question').value.trim();$('error').textContent='';if(question.length<8){$('error').textContent='Please enter a question with at least 8 characters.';return}let btn=$('run');btn.disabled=true;$('status').textContent='Agents are deliberating…';try{let r=await fetch('/api/deliberate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question,context:$('context').value,rounds:Number($('rounds').value),provider:$('provider').value||null})});let d=await r.json();if(!r.ok)throw new Error(d.detail||'Request failed');render(d);await loadHistory();$('status').textContent='Deliberation complete.'}catch(e){$('error').textContent=e.message;$('status').textContent=''}finally{btn.disabled=false}};
+loadHistory();
+</script></body></html>

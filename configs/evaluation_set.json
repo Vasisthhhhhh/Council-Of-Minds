@@ -1,0 +1,5 @@
+[
+  {"question":"Should a student team build a custom task manager or use an existing product?","context":"Three people, four weeks, limited budget."},
+  {"question":"How should a small software team reduce production incidents?","context":"No dedicated SRE team; prioritize practical changes."},
+  {"question":"Should an early-stage project use a local model or a hosted model API?","context":"Eight gigabytes of laptop memory and a limited budget."}
+]
